@@ -1,3 +1,4 @@
+
 {
   "expo": {
     "name": "zip-puzzle-game",
@@ -32,11 +33,32 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
-      ]
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "extraProguardRules": "-keep class * extends androidx.room.RoomDatabase { <init>(); }\n-keep class * extends androidx.work.InputMerger { <init>(); }"
+          }
+        }
+      ],
+      "expo-audio",
+      "react-native-google-mobile-ads"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "309aee96-0ff8-4587-bcc5-c939d03fbe67"
+      }
+    },
+    "owner": "rohit-talks"
   }
 }
