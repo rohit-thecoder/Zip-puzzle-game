@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { initializeAds, observeAdAppState } from '@/game/admob';
+import { initializeAds, observeAdAppState } from '../game/admob';
 
 export default function AdMobInitializer() {
   useEffect(() => {

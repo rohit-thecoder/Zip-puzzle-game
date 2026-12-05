@@ -4,7 +4,7 @@ import { DarkTheme, ThemeProvider, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AdMobInitializer from '@/components/AdMobInitializer';
+import AdMobInitializer from '../components/AdMobInitializer';
 import { scheduleDailyNotifications } from '@/utils/notifications';
 
 export default function RootLayout() {

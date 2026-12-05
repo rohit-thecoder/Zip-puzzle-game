@@ -40,6 +40,11 @@ const PALETTE = {
 const CELL_GAP = 6;
 const BOARD_PADDING = 10;
 
+// Called only by gesture handlers and the elapsed-time interval, not during rendering.
+function readGameClock(): number {
+  return Date.now();
+}
+
 // -------------------- FORMAT TIME --------------------
 
 const formatTime = (seconds: number) => {
@@ -179,7 +184,7 @@ function LevelGame({ levelNumber }: { levelNumber: number }) {
 
     const interval = setInterval(() => {
       const currentSeconds = Math.floor(
-        (Date.now() - startTimeRef.current) / 1000
+        (readGameClock() - startTimeRef.current) / 1000
       );
       setElapsedSeconds(currentSeconds);
     }, 250);
@@ -311,7 +316,7 @@ function LevelGame({ levelNumber }: { levelNumber: number }) {
 
   // -------------------- PROCESS MOVEMENT --------------------
 
-  const addCellToPath = (cellIndex: number) => {
+  const addCellToPath = (cellIndex: number, now: number) => {
     if (completedRef.current) return;
 
     const previousPath = pathRef.current;
@@ -336,7 +341,7 @@ function LevelGame({ levelNumber }: { levelNumber: number }) {
       pathRef.current.length === 0 && result.path.length === 1;
 
     if (isFirstMove) {
-      startTimeRef.current = Date.now();
+      startTimeRef.current = now;
       setElapsedSeconds(0);
       setTimerRunning(true);
     }
@@ -347,9 +352,9 @@ function LevelGame({ levelNumber }: { levelNumber: number }) {
 if (result.completed) {
   completedRef.current = true;
 
-  const finalSeconds = Math.floor(
-    (Date.now() - startTimeRef.current) / 1000
-  );
+  const finalSeconds = Math.max(0, Math.floor(
+    (now - startTimeRef.current) / 1000
+  ));
 
   setElapsedSeconds(finalSeconds);
   setTimerRunning(false);
@@ -369,7 +374,7 @@ if (result.completed) {
   const handleBoardTouch = (event: GestureResponderEvent) => {
     const { locationX, locationY } = event.nativeEvent;
     const cell = getCellFromPosition(locationX, locationY);
-    if (cell !== null) addCellToPath(cell);
+    if (cell !== null) addCellToPath(cell, readGameClock());
   };
 
   // -------------------- LINKEDIN ZIP RIBBON RENDERER --------------------

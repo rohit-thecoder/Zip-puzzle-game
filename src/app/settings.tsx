@@ -8,7 +8,7 @@ import {
   SafeAreaView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import { showAdPrivacyOptions, openAdInspector } from '@/game/admob';
+import { showAdPrivacyOptions, openAdInspector } from '../game/admob';
 
 export default function SettingsScreen() {
   const router = useRouter();
