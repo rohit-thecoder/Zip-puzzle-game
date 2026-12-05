@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -47,7 +47,6 @@ export default function HomeScreen() {
 
   const totalLevels = 300;
   const [completedLevels, setCompletedLevels] = useState<number[]>([]);
-  const [logoError, setLogoError] = useState(false);
 
   const completedCount = completedLevels.length;
   const nextLevel = Math.min(
@@ -95,9 +94,9 @@ export default function HomeScreen() {
   );
 
   const [step, setStep] = useState(1);
-  const pulseAnim = useRef(new Animated.Value(1)).current;
-  const ctaPulseAnim = useRef(new Animated.Value(1)).current;
-  const entranceAnim = useRef(new Animated.Value(0)).current;
+  const [pulseAnim] = useState(() => new Animated.Value(1));
+  const [ctaPulseAnim] = useState(() => new Animated.Value(1));
+  const [entranceAnim] = useState(() => new Animated.Value(0));
 
   useEffect(() => {
     Animated.timing(entranceAnim, {

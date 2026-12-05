@@ -20,6 +20,8 @@ export async function scheduleDailyNotifications() {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('daily-reminders', {
         name: 'Daily Game Reminders',
+        // SDK 58 exports this enum through a re-export the ESLint namespace resolver misses.
+        // eslint-disable-next-line import/namespace
         importance: Notifications.AndroidImportance.HIGH,
         sound: 'default',
       });

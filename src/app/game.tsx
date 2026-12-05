@@ -4,7 +4,7 @@ import {
   Text,
   StyleSheet,
   Pressable,
-  PanResponder,
+  type GestureResponderEvent,
   Animated,
   useWindowDimensions,
 } from 'react-native';
@@ -54,7 +54,6 @@ const formatTime = (seconds: number) => {
 // -------------------- GAME SCREEN --------------------
 
 export default function GameScreen() {
-  const router = useRouter();
   const { level } = useLocalSearchParams<{ level?: string }>();
 
   const levelNumber = Math.min(
@@ -62,6 +61,11 @@ export default function GameScreen() {
     Math.max(1, Number(level ?? '1') || 1)
   );
 
+  return <LevelGame key={levelNumber} levelNumber={levelNumber} />;
+}
+
+function LevelGame({ levelNumber }: { levelNumber: number }) {
+  const router = useRouter();
   const LEVEL_CONFIG = getLevelConfig(levelNumber);
 
   const GRID_SIZE = LEVEL_CONFIG.gridSize;
@@ -114,8 +118,8 @@ export default function GameScreen() {
   const pathRef = useRef<number[]>([]);
   const completedRef = useRef(false);
   const startTimeRef = useRef(0);
-  const modalScaleAnim = useRef(new Animated.Value(0.9)).current;
-  const modalOpacityAnim = useRef(new Animated.Value(0)).current;
+  const [modalScaleAnim] = useState(() => new Animated.Value(0.9));
+  const [modalOpacityAnim] = useState(() => new Animated.Value(0));
 
   const bestTimeKey = `zip_best_time_${levelNumber}`;
 
@@ -124,17 +128,6 @@ export default function GameScreen() {
     setPath(newPath);
   };
 
-  useEffect(() => {
-    updatePath([]);
-    completedRef.current = false;
-
-    setCompleted(false);
-    setIsNewRecord(false);
-    setElapsedSeconds(0);
-    setTimerRunning(false);
-
-    startTimeRef.current = 0;
-  }, [level]);
 
   useEffect(() => {
     if (completed) {
@@ -158,7 +151,6 @@ export default function GameScreen() {
 
   useEffect(() => {
     let active = true;
-    setBestTime(null);
 
     const loadBestTime = async () => {
       try {
@@ -208,8 +200,10 @@ export default function GameScreen() {
       timeSeconds < previousBest
     ) {
       await AsyncStorage.setItem(bestTimeKey, String(timeSeconds));
-      setBestTime(timeSeconds);
-      setIsNewRecord(true);
+      if (mountedRef.current) {
+        setBestTime(timeSeconds);
+        setIsNewRecord(true);
+      }
     }
   } catch (error) {
     console.log('Error saving best time:', error);
@@ -372,30 +366,11 @@ if (result.completed) {
 
   };
 
-  const handleTouchRef = useRef((x: number, y: number) => {});
-  handleTouchRef.current = (x: number, y: number) => {
-    const cell = getCellFromPosition(x, y);
-    if (cell !== null) {
-      addCellToPath(cell);
-    }
+  const handleBoardTouch = (event: GestureResponderEvent) => {
+    const { locationX, locationY } = event.nativeEvent;
+    const cell = getCellFromPosition(locationX, locationY);
+    if (cell !== null) addCellToPath(cell);
   };
-
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: (event) => {
-        const { locationX, locationY } = event.nativeEvent;
-        handleTouchRef.current(locationX, locationY);
-      },
-      onPanResponderMove: (event) => {
-        const { locationX, locationY } = event.nativeEvent;
-        handleTouchRef.current(locationX, locationY);
-      },
-      onPanResponderRelease: () => {},
-      onPanResponderTerminationRequest: () => false,
-    })
-  ).current;
 
   // -------------------- LINKEDIN ZIP RIBBON RENDERER --------------------
 
@@ -555,7 +530,11 @@ if (result.completed) {
                   height: boardSize,
                 },
               ]}
-              {...panResponder.panHandlers}
+              onStartShouldSetResponder={() => true}
+              onMoveShouldSetResponder={() => true}
+              onResponderGrant={handleBoardTouch}
+              onResponderMove={handleBoardTouch}
+              onResponderTerminationRequest={() => false}
             >
               {/* LAYER 1: BASE & BLOCKED CELLS (EXACT POSITIONING) */}
               <View pointerEvents="none" style={StyleSheet.absoluteFill}>

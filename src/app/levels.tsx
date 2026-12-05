@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -72,8 +72,8 @@ export default function LevelsScreen() {
   const [selectedChapter, setSelectedChapter] = useState<number | 'ALL'>('ALL');
   const [loading, setLoading] = useState(true);
 
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const currentPulseAnim = useRef(new Animated.Value(1)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+  const [currentPulseAnim] = useState(() => new Animated.Value(1));
 
   useEffect(() => {
     const pulse = Animated.loop(
