@@ -1,4 +1,4 @@
-import React, { useRef, useState, useEffect, useMemo } from 'react';
+import React, { useRef, useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -17,7 +17,7 @@ import * as Haptics from 'expo-haptics';
 
 import { addCellToPath as processPathMove } from '@/game/gameEngine';
 import { getLevelConfig, MAX_LEVELS } from '@/game/gameLevels';
-import { createInterstitialAd } from '@/game/admob';
+import { completeLevelWithAd, setGameActive } from '@/game/admob';
 // -------------------- DESIGN TOKENS --------------------
 
 const PALETTE = {
@@ -99,17 +99,15 @@ export default function GameScreen() {
   const [timerRunning, setTimerRunning] = useState(false);
   const [bestTime, setBestTime] = useState<number | null>(null);
 
-  const [interstitialLoaded, setInterstitialLoaded] = useState(false);
-  const interstitialLoadedRef = useRef(false);
-  const pendingCompletionRef = useRef(false);
-
-  // Remove the old interstitialAdUnitId code,
-  // production ID check, and useMemo creation.
-
-  const interstitial = useMemo(
-    () => createInterstitialAd(),
-    []
-  );
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    setGameActive(true);
+    return () => {
+      mountedRef.current = false;
+      setGameActive(false);
+    };
+  }, []);
 
   // -------------------- REFS & ANIMATIONS --------------------
 
@@ -198,63 +196,6 @@ export default function GameScreen() {
   }, [timerRunning]);
 
 
-
- useEffect(() => {
-  const unsubscribeLoaded = interstitial.addAdEventListener(
-    'loaded',
-    () => {
-      console.log('Interstitial ad loaded');
-
-      interstitialLoadedRef.current = true;
-      setInterstitialLoaded(true);
-    }
-  );
-
-  const unsubscribeClosed = interstitial.addAdEventListener(
-    'closed',
-    () => {
-      console.log('Interstitial ad closed');
-
-      interstitialLoadedRef.current = false;
-      setInterstitialLoaded(false);
-
-      if (pendingCompletionRef.current) {
-        pendingCompletionRef.current = false;
-        setCompleted(true);
-      }
-
-      // Load another ad for the next level.
-      interstitial.load();
-    }
-  );
-
-  const unsubscribeError = interstitial.addAdEventListener(
-    'error',
-    (error) => {
-      console.warn('Interstitial ad error:', error);
-
-      interstitialLoadedRef.current = false;
-      setInterstitialLoaded(false);
-
-      // Never block level completion because of an ad error.
-      if (pendingCompletionRef.current) {
-        pendingCompletionRef.current = false;
-        setCompleted(true);
-      }
-    }
-  );
-
-  // Attach listeners before requesting the first ad.
-  interstitial.load();
-
-  return () => {
-    unsubscribeLoaded();
-    unsubscribeClosed();
-    unsubscribeError();
-
-    interstitialLoadedRef.current = false;
-  };
-}, [interstitial]);
 
   const saveBestTime = async (timeSeconds: number) => {
   try {
@@ -422,32 +363,11 @@ if (result.completed) {
   saveBestTime(finalSeconds);
   saveCompletedLevel();
 
-  // Show an ad after every 3rd completed level: 3, 6, 9, ...
-  const shouldShowAd = levelNumber % 3 === 0;
-  const adIsReady = interstitialLoadedRef.current;
+  // Only show a ready ad at the natural level-completion break.
+  completeLevelWithAd(levelNumber, () => {
+    if (mountedRef.current) setCompleted(true);
+  });
 
-  console.log('LEVEL COMPLETED:', levelNumber);
-  console.log('SHOULD SHOW AD:', shouldShowAd);
-  console.log('INTERSTITIAL LOADED:', adIsReady);
-
-  if (shouldShowAd && adIsReady) {
-    console.log('SHOWING INTERSTITIAL AD');
-
-    pendingCompletionRef.current = true;
-    interstitialLoadedRef.current = false;
-    setInterstitialLoaded(false);
-
-    interstitial.show().catch((error) => {
-      console.warn('Interstitial show failed:', error);
-
-      pendingCompletionRef.current = false;
-      setCompleted(true);
-    });
-  } else {
-    console.log('AD SKIPPED');
-    setCompleted(true);
-  }
-  
 }
 
   };

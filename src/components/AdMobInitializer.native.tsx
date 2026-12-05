@@ -1,18 +1,11 @@
-
 import { useEffect } from 'react';
-import mobileAds from 'react-native-google-mobile-ads';
+import { initializeAds, observeAdAppState } from '@/game/admob';
 
 export default function AdMobInitializer() {
   useEffect(() => {
-    mobileAds()
-      .initialize()
-      .then(() => {
-        console.log('AdMob SDK initialized successfully!');
-      })
-      .catch((error) => {
-        console.warn('AdMob initialization failed:', error);
-      });
+    const unsubscribe = observeAdAppState();
+    void initializeAds().catch(error => console.warn('[ZIP AdMob] SDK initialization failed', error));
+    return unsubscribe;
   }, []);
-
   return null;
 }

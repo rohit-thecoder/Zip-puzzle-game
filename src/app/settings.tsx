@@ -1,12 +1,14 @@
 import React from 'react';
 import {
   View,
+  Alert,
   Text,
   StyleSheet,
   Pressable,
   SafeAreaView,
 } from 'react-native';
 import { useRouter } from 'expo-router';
+import { showAdPrivacyOptions, openAdInspector } from '@/game/admob';
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -32,6 +34,25 @@ export default function SettingsScreen() {
         <Text style={styles.option}>Vibration</Text>
         <Text style={styles.status}>Coming soon</Text>
       </View>
+
+      <Pressable style={styles.card} onPress={async () => {
+        try {
+          if (!await showAdPrivacyOptions()) Alert.alert('Ad privacy', 'No ad privacy choices are required at this time.');
+        } catch {
+          Alert.alert('Ad privacy', 'Unable to open privacy options. Please try again.');
+        }
+      }}>
+        <Text style={styles.option}>Ad privacy</Text>
+        <Text style={styles.status}>Manage advertising consent</Text>
+      </Pressable>
+
+      {__DEV__ && <Pressable style={styles.card} onPress={async () => {
+        try { await openAdInspector(); }
+        catch (error) { Alert.alert('Ad Inspector', String(error)); }
+      }}>
+        <Text style={styles.option}>Ad Inspector</Text>
+        <Text style={styles.status}>Registered test devices only</Text>
+      </Pressable>}
 
       <View style={styles.card}>
         <Text style={styles.option}>About ZIP PUZZLE</Text>
