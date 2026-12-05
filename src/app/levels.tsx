@@ -31,22 +31,42 @@ const PALETTE = {
 
 
 const CHAPTERS = [
-  { id: 1, title: 'Warm Up', grid: '4×4', range: [1, 10] },
+  { id: 1, title: 'Warm Up', grid: '4×4–5×5', range: [1, 10] },
   { id: 2, title: 'Flow State', grid: '5×5', range: [11, 20] },
-  { id: 3, title: 'Tactician', grid: '5×5', range: [21, 30] },
-  { id: 4, title: 'Architect', grid: '6×6', range: [31, 40] },
-  { id: 5, title: 'Grandmaster', grid: '6×6', range: [41, 50] },
+  { id: 3, title: 'Tactician', grid: '6×6', range: [21, 30] },
+  { id: 4, title: 'Architect', grid: '6×6–7×7', range: [31, 40] },
+  { id: 5, title: 'Grandmaster', grid: '7×7', range: [41, 50] },
   { id: 6, title: 'Strategist', grid: '8×8', range: [51, 60] },
   { id: 7, title: 'Pathfinder', grid: '8×8', range: [61, 70] },
-  { id: 8, title: 'Mastermind', grid: '8×8', range: [71, 80] },
+  { id: 8, title: 'Mastermind', grid: '8×8–9×9', range: [71, 80] },
   { id: 9, title: 'Expert', grid: '9×9', range: [81, 90] },
   { id: 10, title: 'Legend', grid: '9×9', range: [91, 100] },
+  { id: 11, title: 'Trailblazer', grid: '10×10', range: [101, 110] },
+  { id: 12, title: 'Navigator', grid: '10×10', range: [111, 120] },
+  { id: 13, title: 'Challenger', grid: '10×10', range: [121, 130] },
+  { id: 14, title: 'Precision', grid: '10×10', range: [131, 140] },
+  { id: 15, title: 'Momentum', grid: '10×10', range: [141, 150] },
+  { id: 16, title: 'Voyager', grid: '10×10', range: [151, 160] },
+  { id: 17, title: 'Cipher', grid: '10×10', range: [161, 170] },
+  { id: 18, title: 'Pioneer', grid: '10×10', range: [171, 180] },
+  { id: 19, title: 'Vanguard', grid: '10×10', range: [181, 190] },
+  { id: 20, title: 'Elite', grid: '10×10', range: [191, 200] },
+  { id: 21, title: 'Prodigy', grid: '10×10', range: [201, 210] },
+  { id: 22, title: 'Conqueror', grid: '10×10', range: [211, 220] },
+  { id: 23, title: 'Virtuoso', grid: '10×10', range: [221, 230] },
+  { id: 24, title: 'Overdrive', grid: '10×10', range: [231, 240] },
+  { id: 25, title: 'Immortal', grid: '10×10', range: [241, 250] },
+  { id: 26, title: 'Apex', grid: '10×10', range: [251, 260] },
+  { id: 27, title: 'Supreme', grid: '10×10', range: [261, 270] },
+  { id: 28, title: 'Mythic', grid: '10×10', range: [271, 280] },
+  { id: 29, title: 'Champion', grid: '10×10', range: [281, 290] },
+  { id: 30, title: 'Ultimate', grid: '10×10', range: [291, 300] },
 ];
 
 
 export default function LevelsScreen() {
   const router = useRouter();
-  const totalLevels = 100;
+  const totalLevels = 300;
 
   const [completedLevels, setCompletedLevels] = useState<number[]>([]);
   const [selectedChapter, setSelectedChapter] = useState<number | 'ALL'>('ALL');
@@ -226,7 +246,7 @@ export default function LevelsScreen() {
                       isSelected && styles.filterChipTextActive,
                     ]}
                   >
-                    0{ch.id} · {ch.title}
+                    {String(ch.id).padStart(2, '0')} · {ch.title}
                   </Text>
                 </Pressable>
               );
@@ -274,7 +294,7 @@ export default function LevelsScreen() {
                           isChapterLocked && { color: PALETTE.subtle },
                         ]}
                       >
-                        0{chapter.id}
+                        {String(chapter.id).padStart(2, '0')}
                       </Text>
                     </View>
 

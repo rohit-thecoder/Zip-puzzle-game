@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -8,18 +8,23 @@ import {
   Easing,
   useWindowDimensions,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useRouter, useFocusEffect } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-const PREVIEW_PATH = [0, 1, 5, 4, 8, 9, 10, 14, 15];
+// 16-tile complete Hamiltonian path covering every single cell (0 to 15)
+const PREVIEW_PATH = [0, 4, 8, 12, 13, 9, 5, 1, 2, 6, 10, 14, 15, 11, 7, 3];
+
+// Sequential waypoints placed along the full-grid path
 const PREVIEW_NODES: Record<number, number> = {
-  0: 1,
-  5: 2,
-  8: 3,
-  15: 4,
+  0: 1,   // Start (Top-Left)
+  13: 2,  // Bottom row turn
+  10: 3,  // Mid-right turn
+  3: 4,   // Finish (Top-Right, 16th cell)
 };
+
 
 const PALETTE = {
   bg: '#F8FAFC',
@@ -29,18 +34,65 @@ const PALETTE = {
   border: '#E2E8F0',
   blue: '#0A66C2',
   blueTint: '#EFF6FF',
+  blueBorder: '#BFDBFE',
   orange: '#F97316',
   orangeDeep: '#EA580C',
   orangeTint: '#FFF7ED',
+  success: '#10B981',
 };
 
 export default function HomeScreen() {
   const router = useRouter();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
 
-  const completedLevels = 0;
-  const totalLevels = 100;
-  const nextLevel = completedLevels + 1;
+  const totalLevels = 300;
+  const [completedLevels, setCompletedLevels] = useState<number[]>([]);
+  const [logoError, setLogoError] = useState(false);
+
+  const completedCount = completedLevels.length;
+  const nextLevel = Math.min(
+    totalLevels,
+    Math.max(1, ...completedLevels.map((level) => level + 1))
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      const loadProgress = async () => {
+        try {
+          const savedLevels = await AsyncStorage.getItem(
+            'zip_completed_levels'
+          );
+
+          if (savedLevels !== null) {
+            const parsedLevels = JSON.parse(savedLevels);
+
+            if (Array.isArray(parsedLevels) && active) {
+              const validLevels = parsedLevels.filter(
+                (level) =>
+                  Number.isInteger(level) &&
+                  level >= 1 &&
+                  level <= totalLevels
+              );
+
+              setCompletedLevels([...new Set(validLevels)]);
+            }
+          } else if (active) {
+            setCompletedLevels([]);
+          }
+        } catch (error) {
+          console.log('Error loading home progress:', error);
+        }
+      };
+
+      loadProgress();
+
+      return () => {
+        active = false;
+      };
+    }, [])
+  );
 
   const [step, setStep] = useState(1);
   const pulseAnim = useRef(new Animated.Value(1)).current;
@@ -59,13 +111,13 @@ export default function HomeScreen() {
       Animated.sequence([
         Animated.timing(pulseAnim, {
           toValue: 1.16,
-          duration: 650,
+          duration: 600,
           easing: Easing.inOut(Easing.ease),
           useNativeDriver: true,
         }),
         Animated.timing(pulseAnim, {
           toValue: 1,
-          duration: 650,
+          duration: 600,
           easing: Easing.inOut(Easing.ease),
           useNativeDriver: true,
         }),
@@ -75,7 +127,7 @@ export default function HomeScreen() {
     const ctaLoop = Animated.loop(
       Animated.sequence([
         Animated.timing(ctaPulseAnim, {
-          toValue: 1.025,
+          toValue: 1.022,
           duration: 1100,
           easing: Easing.inOut(Easing.ease),
           useNativeDriver: true,
@@ -92,9 +144,21 @@ export default function HomeScreen() {
     headLoop.start();
     ctaLoop.start();
 
+    // Pause briefly at step 16 (full grid) so user sees the completed board before resetting
+    let holdTicks = 0;
     const pathTimer = setInterval(() => {
-      setStep((prev) => (prev >= PREVIEW_PATH.length ? 1 : prev + 1));
-    }, 330);
+      setStep((prev) => {
+        if (prev >= PREVIEW_PATH.length) {
+          if (holdTicks < 3) {
+            holdTicks += 1;
+            return prev;
+          }
+          holdTicks = 0;
+          return 1;
+        }
+        return prev + 1;
+      });
+    }, 240);
 
     return () => {
       headLoop.stop();
@@ -104,6 +168,7 @@ export default function HomeScreen() {
   }, [ctaPulseAnim, entranceAnim, pulseAnim]);
 
   const activePath = PREVIEW_PATH.slice(0, step);
+  const isBoardComplete = activePath.length === PREVIEW_PATH.length;
 
   // Pixel-locked responsive board dimensions
   const gridPadding = 8;
@@ -149,10 +214,11 @@ export default function HomeScreen() {
         {/* TOP BAR */}
         <View style={styles.header}>
           <View style={styles.brandLockup}>
-            <View style={styles.brandMark}>
-              <View style={styles.brandMarkLine} />
-              <View style={styles.brandMarkDot} />
-            </View>
+              <View style={styles.brandMarkFallback}>
+                <View style={styles.brandMarkLine} />
+                <View style={styles.brandMarkDot} />
+              </View>
+
             <Text style={styles.brandTitle}>
               ZIP<Text style={styles.brandAccent}> PUZZLE</Text>
             </Text>
@@ -172,7 +238,12 @@ export default function HomeScreen() {
 
         {/* CENTER SHOWCASE */}
         <View style={styles.heroStage}>
-          <View style={styles.boardSurface}>
+          <View
+            style={[
+              styles.boardSurface,
+              isBoardComplete && styles.boardSurfaceComplete,
+            ]}
+          >
             <View
               style={[
                 styles.gridContainer,
@@ -183,7 +254,7 @@ export default function HomeScreen() {
                 },
               ]}
             >
-              {/* Base Tiles */}
+              {/* Base Tiles (4x4 = 16 cells) */}
               <View style={{ gap }}>
                 {[0, 1, 2, 3].map((row) => (
                   <View key={row} style={{ flexDirection: 'row', gap }}>
@@ -219,7 +290,9 @@ export default function HomeScreen() {
                           width: ribbonWidth,
                           height: ribbonWidth,
                           borderRadius: ribbonWidth / 2,
-                          backgroundColor: PALETTE.blue,
+                          backgroundColor: isBoardComplete
+                            ? PALETTE.orange
+                            : PALETTE.blue,
                           left: c.x - ribbonWidth / 2,
                           top: c.y - ribbonWidth / 2,
                         },
@@ -246,7 +319,9 @@ export default function HomeScreen() {
                         position: 'absolute',
                         width: len,
                         height: ribbonWidth,
-                        backgroundColor: PALETTE.blue,
+                        backgroundColor: isBoardComplete
+                          ? PALETTE.orange
+                          : PALETTE.blue,
                         left: (start.x + end.x) / 2 - len / 2,
                         top: (start.y + end.y) / 2 - ribbonWidth / 2,
                         transform: [{ rotate: `${angle}deg` }],
@@ -302,8 +377,19 @@ export default function HomeScreen() {
           </View>
 
           <View style={styles.titleBlock}>
+            <View style={styles.gridPill}>
+              <View
+                style={[
+                  styles.gridPillDot,
+                  isBoardComplete && styles.gridPillDotComplete,
+                ]}
+              />
+              <Text style={styles.gridPillText}>
+                {activePath.length}/16 TILES FILLED
+              </Text>
+            </View>
             <Text style={styles.heroTitle}>Connect the path.</Text>
-            <Text style={styles.heroSub}>Fill every tile in order.</Text>
+            <Text style={styles.heroSub}>Fill every grid to win.</Text>
           </View>
         </View>
 
@@ -317,7 +403,7 @@ export default function HomeScreen() {
                   styles.progressFill,
                   {
                     width: `${Math.max(
-                      (completedLevels / totalLevels) * 100,
+                      (completedCount / totalLevels) * 100,
                       5
                     )}%`,
                   },
@@ -325,7 +411,7 @@ export default function HomeScreen() {
               />
             </View>
             <Text style={styles.progressFraction}>
-              {completedLevels}/{totalLevels}
+              {completedCount}/{totalLevels}
             </Text>
           </View>
 
@@ -337,7 +423,6 @@ export default function HomeScreen() {
               ]}
               onPress={() => router.push('/levels')}
             >
-              {/* Subtle top highlight sheen */}
               <View style={styles.ctaSheen} />
 
               <View style={styles.ctaLeft}>
@@ -384,7 +469,7 @@ const styles = StyleSheet.create({
     transform: [{ scale: 0.95 }],
   },
 
-  // Header
+  // Header & Brand Logo
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -397,9 +482,31 @@ const styles = StyleSheet.create({
     gap: 10,
   },
 
-  brandMark: {
-    width: 34,
-    height: 34,
+  brandLogoWrapper: {
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: PALETTE.surface,
+    borderWidth: 1,
+    borderColor: PALETTE.border,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: PALETTE.ink,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.06,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+
+  brandLogo: {
+    width: '100%',
+    height: '100%',
+  },
+
+  brandMarkFallback: {
+    width: 38,
+    height: 38,
     borderRadius: 11,
     backgroundColor: PALETTE.blue,
     alignItems: 'center',
@@ -428,7 +535,7 @@ const styles = StyleSheet.create({
     fontSize: 22,
     fontWeight: '900',
     color: PALETTE.ink,
-    letterSpacing: 2,
+    letterSpacing: 1.8,
   },
 
   brandAccent: {
@@ -455,13 +562,19 @@ const styles = StyleSheet.create({
     backgroundColor: PALETTE.surface,
     padding: 16,
     borderRadius: 32,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: PALETTE.border,
     shadowColor: PALETTE.ink,
     shadowOffset: { width: 0, height: 16 },
     shadowOpacity: 0.06,
     shadowRadius: 26,
     elevation: 8,
+  },
+
+  boardSurfaceComplete: {
+    borderColor: '#FDBA74',
+    shadowColor: PALETTE.orange,
+    shadowOpacity: 0.14,
   },
 
   gridContainer: {
@@ -527,20 +640,52 @@ const styles = StyleSheet.create({
 
   titleBlock: {
     alignItems: 'center',
-    marginTop: 24,
-    gap: 4,
+    marginTop: 20,
+    gap: 5,
+  },
+
+  gridPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: PALETTE.surface,
+    borderWidth: 1,
+    borderColor: PALETTE.border,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    marginBottom: 4,
+  },
+
+  gridPillDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: PALETTE.blue,
+  },
+
+  gridPillDotComplete: {
+    backgroundColor: PALETTE.orange,
+  },
+
+  gridPillText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: PALETTE.muted,
+    letterSpacing: 1,
+    fontVariant: ['tabular-nums'],
   },
 
   heroTitle: {
-    fontSize: 24,
+    fontSize: 25,
     fontWeight: '900',
     color: PALETTE.ink,
     letterSpacing: -0.5,
   },
 
   heroSub: {
-    fontSize: 14,
-    fontWeight: '500',
+    fontSize: 15,
+    fontWeight: '600',
     color: PALETTE.muted,
   },
 
